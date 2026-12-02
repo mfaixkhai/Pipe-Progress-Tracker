@@ -145,6 +145,38 @@ const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch 
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 let pipes = {};
 
+// Demo mode until SCRIPT_URL is set: sample data, saved in this browser only
+const DEMO = SCRIPT_URL.startsWith('PASTE');
+function demoRows() {
+  try { const saved = JSON.parse(localStorage.getItem('demoRows')); if (saved) return saved; } catch {}
+  const rows = [], who = ['Syahmi', 'Ali', 'Kumar'], done = [11, 9, 4, 7, 2, 5, 0, 3];
+  let t = Date.now() - 5 * 864e5;
+  done.forEach((n, i) => {
+    const pipe = 'P' + String(i + 1).padStart(3, '0');
+    for (let s = 0; s < n; s++) rows.push({ time: new Date(t += 36e5).toISOString(), pipe, stage: STAGES[s],
+      status: s === 5 && i % 2 ? 'N/A' : 'Pass', inspector: who[i % 3], remark: '' });
+  });
+  rows.push({ time: new Date(t += 36e5).toISOString(), pipe: 'P003', stage: STAGES[4], status: 'Hold', inspector: 'Ali', remark: 'MPI indication, to grind & re-test' });
+  rows.push({ time: new Date(t += 36e5).toISOString(), pipe: 'P007', stage: STAGES[0], status: 'Hold', inspector: 'Kumar', remark: 'Ovality out at 90°, re-expand' });
+  return rows;
+}
+async function apiGet() {
+  if (DEMO) return { ok: true, rows: demoRows() };
+  return (await fetch(SCRIPT_URL)).json();
+}
+async function apiPost(body) {
+  if (!DEMO) return (await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(body) })).json(); // no Content-Type: avoids CORS preflight
+  const rows = demoRows(), time = new Date().toISOString();
+  body.pipes.forEach(pipe => rows.push({ time, pipe, stage: body.stage, status: body.status, inspector: body.inspector, remark: body.remark }));
+  store.set('demoRows', JSON.stringify(rows));
+  return { ok: true, saved: body.pipes.length };
+}
+if (DEMO) {
+  document.querySelector('main').insertAdjacentHTML('afterbegin',
+    '<div class="msg ok" style="display:block;margin:0 0 14px">Demo mode: sample data, saved on this device only. <a href="#" id="reset">Reset demo</a></div>');
+  $('reset').onclick = e => { e.preventDefault(); try { localStorage.removeItem('demoRows'); } catch {} pipes = {}; if (!$('view-status').hidden) load(); };
+}
+
 // --- tabs
 function show(tab) {
   for (const t of ['record', 'status']) {
@@ -174,7 +206,7 @@ $('form').onsubmit = async e => {
   const status = document.querySelector('[name=status]:checked')?.value;
   if (!list.length) return say('Enter at least one pipe number.');
   if (!status) return say('Choose Pass, Hold or N/A.');
-  if (!$('key').value) { $('key').closest('details').open = true; $('key').focus(); return say('Enter the QC key in Settings.'); }
+  if (!DEMO && !$('key').value) { $('key').closest('details').open = true; $('key').focus(); return say('Enter the QC key in Settings.'); }
   store.set('inspector', $('inspector').value.trim());
   const body = {
     key: $('key').value, pipes: list, status,
@@ -183,8 +215,7 @@ $('form').onsubmit = async e => {
   };
   $('save').disabled = true; $('save').textContent = 'Saving…';
   try {
-    // No Content-Type header: keeps it a "simple" request so Apps Script needs no CORS preflight
-    const r = await (await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(body) })).json();
+    const r = await apiPost(body);
     if (!r.ok) throw new Error(r.error);
     say(`Saved ${r.saved} pipe(s): ${body.stage} – ${status}`, true);
     $('pipes').value = ''; $('remark').value = '';
@@ -199,7 +230,7 @@ $('form').onsubmit = async e => {
 async function load() {
   $('pct-sub').textContent = 'Loading…';
   try {
-    const r = await (await fetch(SCRIPT_URL)).json();
+    const r = await apiGet();
     if (!r.ok) throw new Error(r.error);
     pipes = buildPipes(r.rows);
     render();

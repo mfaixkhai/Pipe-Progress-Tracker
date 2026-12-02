@@ -9,6 +9,10 @@ Stages (from the order confirmation): Pipe Expansion, Stress Relief / PWHT, Hydr
 
 Each save adds a row to the `Log` sheet; for each pipe and stage, the newest row wins. Nothing is overwritten, so the Sheet keeps a full audit history.
 
+## Demo mode
+
+Until `SCRIPT_URL` is set in `index.html`, the app runs as a mock: it shows sample data and saves only in that browser. Use **Reset demo** to start again. No Google Sheet is needed.
+
 ## Setup (one time, about 5 minutes)
 
 1. Create a Google Sheet, for example "Pipe Progress – SO026044".
