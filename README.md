@@ -25,6 +25,12 @@ Until `SCRIPT_URL` is set in `index.html`, the app runs as a mock: it shows samp
 
 If you change `Code.gs` later: **Deploy → Manage deployments → Edit → New version**. That keeps the same URL.
 
+## Add to home screen (full screen app)
+
+- **iPhone**: open the link in **Safari**, then Share → **Add to Home Screen** → Add. Open the app from the new icon.
+- **Android (Chrome)**: ⋮ → **Install app** or **Add to Home screen**.
+- If it still shows the address bar, delete the icon and add it again. The phone saves the settings when the icon is added.
+
 ## Changing stages
 
 Edit `STAGES` in **both** `core.js` and `apps-script/Code.gs`, then redeploy the script.
