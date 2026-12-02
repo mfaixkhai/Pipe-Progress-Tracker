@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipe Progress Tracker</title>
+<style>
+  :root { --pri:#5b3fd6; --pri-soft:#ece8fc; --ok:#1fa971; --hold:#e0453a; --na:#b8b5c6; --bg:#f6f5fb; --card:#fff; --text:#1d1b29; --muted:#6f6c80; --line:#e4e2ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--pri); color:#fff; padding:14px 16px 0; position:sticky; top:0; z-index:2; }
+  header h1 { margin:0 0 10px; font-size:18px; }
+  nav { display:flex; gap:4px; }
+  nav button { flex:1; border:0; background:transparent; color:#d9d2ff; padding:10px; font:inherit; font-weight:600; border-radius:10px 10px 0 0; cursor:pointer; }
+  nav button[aria-selected=true] { background:var(--bg); color:var(--pri); }
+  main { max-width:820px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 3px #0000000d; }
+  label, .lbl { display:block; font-weight:600; margin:14px 0 6px; }
+  label:first-child { margin-top:0; }
+  textarea, input[type=text], input[type=password], input[type=search] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; }
+  textarea:focus, input:focus { outline:2px solid var(--pri); border-color:transparent; }
+  .hint { color:var(--muted); font-size:13px; font-weight:400; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips input { position:absolute; opacity:0; }
+  .chips span { display:inline-block; padding:8px 12px; border:1px solid var(--line); border-radius:999px; cursor:pointer; background:#fff; }
+  .chips input:checked + span { background:var(--pri); border-color:var(--pri); color:#fff; }
+  .chips input:focus-visible + span { outline:2px solid var(--pri); outline-offset:2px; }
+  .status span { padding:12px 22px; font-weight:600; }
+  .status input[value=Pass]:checked + span { background:var(--ok); border-color:var(--ok); }
+  .status input[value=Hold]:checked + span { background:var(--hold); border-color:var(--hold); }
+  .status input[value="N/A"]:checked + span { background:var(--na); border-color:var(--na); }
+  .btn { display:block; width:100%; margin-top:18px; padding:14px; border:0; border-radius:12px; background:var(--pri); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .btn:disabled { opacity:.6; }
+  .btn.small { display:inline-block; width:auto; margin:0; padding:8px 14px; font-weight:600; }
+  .msg { margin-top:12px; padding:10px 12px; border-radius:10px; display:none; }
+  .msg.ok { display:block; background:#e3f6ee; color:#11734b; }
+  .msg.err { display:block; background:#fde8e6; color:#a5261d; }
+  details.settings { margin-top:16px; color:var(--muted); }
+  details.settings summary { cursor:pointer; }
+  /* progress */
+  .big { display:flex; align-items:center; gap:12px; }
+  .big .pct { font-size:28px; font-weight:800; }
+  .bar { height:10px; background:var(--pri-soft); border-radius:99px; overflow:hidden; display:flex; }
+  .bar i { display:block; height:100%; }
+  .bar .p { background:var(--pri); } .bar .h { background:var(--hold); }
+  .stage-row { display:grid; grid-template-columns: 1fr 70px; gap:4px 10px; align-items:center; margin:10px 0; font-size:14px; }
+  .stage-row .bar { grid-column:1 / -1; height:8px; }
+  .stage-row b { text-align:right; font-weight:600; color:var(--muted); }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .toolbar input { flex:1; min-width:160px; }
+  .pipe { background:var(--card); border-radius:14px; margin-bottom:10px; box-shadow:0 1px 3px #0000000d; }
+  .pipe summary { list-style:none; padding:14px 16px; cursor:pointer; }
+  .pipe summary::-webkit-details-marker { display:none; }
+  .pipe-top { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .pipe-top strong { font-size:16px; }
+  .pipe-top small { color:var(--muted); }
+  .steps { display:flex; align-items:center; margin-top:10px; }
+  .steps .dot { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); background:#fff; flex:none; display:grid; place-items:center; font-size:12px; color:#fff; font-weight:700; }
+  .steps .line { flex:1; height:2px; background:var(--line); min-width:4px; }
+  .dot.Pass { background:var(--pri); border-color:var(--pri); }
+  .dot.Hold { background:var(--hold); border-color:var(--hold); }
+  .dot.NA { background:var(--na); border-color:var(--na); }
+  .line.Pass { background:var(--pri); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; color:var(--muted); font-size:13px; }
+  .legend .dot { display:inline-block; width:12px; height:12px; border-radius:50%; border:2px solid var(--line); vertical-align:-1px; margin-right:4px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  .pipe { overflow-x:auto; }
+  td, th { text-align:left; padding:7px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .tag { font-weight:700; } .tag.Pass { color:var(--ok); } .tag.Hold { color:var(--hold); } .tag.NA, .tag.Pending { color:var(--muted); }
+  .empty { text-align:center; color:var(--muted); padding:30px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pipe Progress Tracker</h1>
+  <nav role="tablist">
+    <button role="tab" id="tab-record" aria-selected="true">Record (QC)</button>
+    <button role="tab" id="tab-status" aria-selected="false">Status (PIC)</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-record">
+    <form class="card" id="form">
+      <label for="pipes">Pipe No. <span class="hint">· one or many, separated by comma, space or new line</span></label>
+      <textarea id="pipes" rows="3" required placeholder="e.g. P001, P002, P003"></textarea>
+
+      <span class="lbl">Stage</span>
+      <div class="chips" id="stages" role="radiogroup" aria-label="Stage"></div>
+
+      <span class="lbl">Result</span>
+      <div class="chips status" role="radiogroup" aria-label="Result" id="statuses"></div>
+
+      <label for="inspector">Inspector</label>
+      <input type="text" id="inspector" required autocomplete="name">
+
+      <label for="remark">Remark <span class="hint">· optional</span></label>
+      <input type="text" id="remark" maxlength="500" placeholder="e.g. ovality out at 90°, re-expand">
+
+      <button class="btn" id="save">Save</button>
+      <div class="msg" id="msg" role="status"></div>
+
+      <details class="settings">
+        <summary>Settings</summary>
+        <label for="key">QC key <span class="hint">· ask your admin; saved on this device</span></label>
+        <input type="password" id="key" autocomplete="off">
+      </details>
+    </form>
+  </section>
+
+  <section id="view-status" hidden>
+    <div class="card">
+      <div class="big"><span class="pct" id="pct">–</span><span class="hint" id="pct-sub">Loading…</span></div>
+      <div class="bar" style="margin-top:10px"><i class="p" id="pct-bar" style="width:0"></i></div>
+    </div>
+    <div class="card" id="stage-card"></div>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Search pipe no." aria-label="Search pipe no.">
+      <div class="chips" role="radiogroup" aria-label="Filter">
+        <label style="margin:0"><input type="radio" name="filter" value="all" checked><span>All</span></label>
+        <label style="margin:0"><input type="radio" name="filter" value="hold"><span>On hold</span></label>
+        <label style="margin:0"><input type="radio" name="filter" value="wip"><span>In progress</span></label>
+        <label style="margin:0"><input type="radio" name="filter" value="done"><span>Completed</span></label>
+      </div>
+      <button class="btn small" id="refresh">Refresh</button>
+    </div>
+    <div class="legend" style="margin-bottom:10px">
+      <span><i class="dot Pass"></i>Pass</span><span><i class="dot Hold"></i>Hold</span><span><i class="dot NA"></i>N/A</span><span><i class="dot"></i>Pending</span>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script>
+// Paste your Apps Script web app URL here (see README)
+const SCRIPT_URL = 'PASTE_APPS_SCRIPT_URL_HERE';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const cls = st => st === 'N/A' ? 'NA' : (st || 'Pending');
+const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let pipes = {};
+
+// --- tabs
+function show(tab) {
+  for (const t of ['record', 'status']) {
+    $('tab-' + t).setAttribute('aria-selected', t === tab);
+    $('view-' + t).hidden = t !== tab;
+  }
+  if (tab === 'status') load();
+  history.replaceState(null, '', '#' + tab);
+}
+$('tab-record').onclick = () => show('record');
+$('tab-status').onclick = () => show('status');
+
+// --- record form
+$('stages').innerHTML = STAGES.map((s, i) =>
+  `<label style="margin:0"><input type="radio" name="stage" value="${esc(s)}" required ${i ? '' : 'checked'}><span>${i + 1}. ${esc(s)}</span></label>`).join('');
+$('statuses').innerHTML = STATUSES.map(s =>
+  `<label style="margin:0"><input type="radio" name="status" value="${s}" required><span>${s}</span></label>`).join('');
+$('inspector').value = store.get('inspector');
+$('key').value = store.get('key');
+$('key').onchange = () => store.set('key', $('key').value);
+
+function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const list = parsePipeList($('pipes').value);
+  const status = document.querySelector('[name=status]:checked')?.value;
+  if (!list.length) return say('Enter at least one pipe number.');
+  if (!status) return say('Choose Pass, Hold or N/A.');
+  if (!$('key').value) { $('key').closest('details').open = true; $('key').focus(); return say('Enter the QC key in Settings.'); }
+  store.set('inspector', $('inspector').value.trim());
+  const body = {
+    key: $('key').value, pipes: list, status,
+    stage: document.querySelector('[name=stage]:checked').value,
+    inspector: $('inspector').value.trim(), remark: $('remark').value.trim(),
+  };
+  $('save').disabled = true; $('save').textContent = 'Saving…';
+  try {
+    // No Content-Type header: keeps it a "simple" request so Apps Script needs no CORS preflight
+    const r = await (await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(body) })).json();
+    if (!r.ok) throw new Error(r.error);
+    say(`Saved ${r.saved} pipe(s): ${body.stage} – ${status}`, true);
+    $('pipes').value = ''; $('remark').value = '';
+  } catch (err) {
+    say('Not saved: ' + err.message + '. Your entry is still in the form, try again.'); // keep inputs so nothing is lost
+  } finally {
+    $('save').disabled = false; $('save').textContent = 'Save';
+  }
+};
+
+// --- status view
+async function load() {
+  $('pct-sub').textContent = 'Loading…';
+  try {
+    const r = await (await fetch(SCRIPT_URL)).json();
+    if (!r.ok) throw new Error(r.error);
+    pipes = buildPipes(r.rows);
+    render();
+  } catch (err) {
+    $('pct-sub').textContent = 'Could not load: ' + err.message;
+  }
+}
+$('refresh').onclick = load;
+$('search').oninput = render;
+document.querySelectorAll('[name=filter]').forEach(r => r.onchange = render);
+
+function render() {
+  const names = Object.keys(pipes).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  let done = 0, total = 0, complete = 0;
+  for (const n of names) { const p = pipeProgress(pipes[n]); done += p.done; total += p.total; if (!p.current) complete++; }
+  const pct = total ? Math.round(done / total * 100) : 0;
+  $('pct').textContent = pct + '%';
+  $('pct-sub').textContent = `Completed · ${complete} of ${names.length} pipes finished all stages`;
+  $('pct-bar').style.width = pct + '%';
+
+  $('stage-card').innerHTML = '<strong>By stage</strong>' + stageCounts(pipes).map(c => {
+    const w = x => c.total ? x / c.total * 100 : 0;
+    return `<div class="stage-row"><span>${esc(c.stage)}${c.hold ? ` <span class="tag Hold">· ${c.hold} hold</span>` : ''}</span>
+      <b>${c.pass}/${c.total}</b><div class="bar"><i class="p" style="width:${w(c.pass)}%"></i><i class="h" style="width:${w(c.hold)}%"></i></div></div>`;
+  }).join('');
+
+  const q = $('search').value.trim().toLowerCase();
+  const f = document.querySelector('[name=filter]:checked').value;
+  const shown = names.filter(n => {
+    if (q && !n.toLowerCase().includes(q)) return false;
+    const st = pipes[n], p = pipeProgress(st);
+    if (f === 'hold') return STAGES.some(s => st[s]?.status === 'Hold');
+    if (f === 'done') return !p.current;
+    if (f === 'wip') return !!p.current;
+    return true;
+  });
+  $('list').innerHTML = shown.length ? shown.map(n => pipeCard(n, pipes[n])).join('')
+    : `<div class="empty">${names.length ? 'No pipes match.' : 'No records yet.'}</div>`;
+}
+
+function pipeCard(name, st) {
+  const p = pipeProgress(st);
+  const dots = STAGES.map((s, i) => {
+    const c = cls(st[s]?.status);
+    const mark = c === 'Pass' ? '✓' : c === 'Hold' ? '!' : c === 'NA' ? '–' : '';
+    return (i ? `<span class="line ${c === 'Pending' ? '' : c}"></span>` : '') +
+      `<span class="dot ${c}" title="${esc(s)}: ${esc(st[s]?.status || 'Pending')}">${mark}</span>`;
+  }).join('');
+  const rows = STAGES.map(s => {
+    const r = st[s];
+    return `<tr><td>${esc(s)}</td><td class="tag ${cls(r?.status)}">${esc(r?.status || 'Pending')}</td>
+      <td>${r ? esc(new Date(r.time).toLocaleString()) + '<br>' + esc(r.inspector) : ''}</td><td>${esc(r?.remark)}</td></tr>`;
+  }).join('');
+  return `<details class="pipe"><summary>
+      <div class="pipe-top"><strong>${esc(name)}</strong>
+      <small>${p.current ? `${p.done}/${p.total} done · next: ${esc(p.current)}` : 'All stages complete'}</small></div>
+      <div class="steps" aria-label="${p.done} of ${p.total} stages passed">${dots}</div></summary>
+    <table><tr><th>Stage</th><th>Status</th><th>Date / Inspector</th><th>Remark</th></tr>${rows}</table></details>`;
+}
+
+show(location.hash === '#status' ? 'status' : 'record');
+</script>
+</body>
+</html>
