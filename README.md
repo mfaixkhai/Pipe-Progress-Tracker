@@ -32,5 +32,5 @@ Edit `STAGES` in **both** `core.js` and `apps-script/Code.gs`, then redeploy the
 ## Test
 
 ```bash
-node core.test.js
+node core.test.js && node pwa.test.js
 ```

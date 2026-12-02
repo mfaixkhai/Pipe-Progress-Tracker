@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#5b3fd6"/>
+  <!-- pipe end seen from the front, wall drawn as a 75% progress ring -->
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#8f7bea" stroke-width="56"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="56" stroke-linecap="round"
+          stroke-dasharray="707 943" transform="rotate(-90 256 256)"/>
+  <path d="M196 260 l42 42 l82 -88" fill="none" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
